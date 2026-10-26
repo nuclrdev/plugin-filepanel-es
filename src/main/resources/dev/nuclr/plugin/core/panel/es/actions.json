@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "actions": [
+    {
+      "id": "es.connections.list",
+      "title": "List saved Elasticsearch connections",
+      "summary": "Lists the Elasticsearch and OpenSearch connections saved in the Elasticsearch panel: id, name, URL, auth type and user. Never returns passwords, API keys or tokens. If none is saved, ask the user to add one in the Elasticsearch panel with F7.",
+      "doc": "actions/es.connections.list.md",
+      "class": "read",
+      "exposure": ["agent", "palette"],
+      "input": { "type": "object", "properties": {} },
+      "output": {
+        "type": "object",
+        "properties": {
+          "connections": {
+            "type": "array",
+            "description": "Saved connections, sorted by name",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id":       { "type": "string", "description": "Stable id; always unambiguous as a 'connection' argument" },
+                "name":     { "type": "string", "description": "Display name; also accepted as a 'connection' argument" },
+                "url":      { "type": "string", "description": "Cluster URL (a Cloud ID is shown decoded)" },
+                "auth":     { "type": "string", "enum": ["none", "basic", "api_key", "bearer"] },
+                "username": { "type": "string", "description": "Login user for basic auth, or null" }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "es.indices.list",
+      "title": "List indices and data streams",
+      "summary": "Lists the indices and data streams of a saved connection with health, document count, size and aliases. Hidden and system indices and the backing indices of data streams are left out.",
+      "doc": "actions/es.indices.list.md",
+      "class": "read",
+      "exposure": ["agent", "palette"],
+      "input": {
+        "type": "object",
+        "required": ["connection"],
+        "properties": {
+          "connection": { "type": "string", "description": "Saved connection id or name (see es.connections.list)" },
+          "nameLike":   { "type": "string", "description": "Name pattern with * wildcards, matched ignoring case, e.g. 'logs-*'" },
+          "limit":      { "type": "integer", "minimum": 1, "maximum": 5000, "default": 500, "description": "Most entries to return" }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "indices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name":      { "type": "string" },
+                "type":      { "type": "string", "enum": ["index", "data_stream"] },
+                "health":    { "type": "string", "description": "green, yellow or red; null for a closed index" },
+                "status":    { "type": "string", "description": "open or close" },
+                "docs":      { "type": "integer" },
+                "sizeBytes": { "type": "integer", "description": "Store size, replicas included" },
+                "aliases":   { "type": "array", "items": { "type": "string" } }
+              }
+            }
+          },
+          "total":     { "type": "integer", "description": "Entries found before the limit" },
+          "truncated": { "type": "boolean", "description": "Whether the limit cut the list" }
+        }
+      }
+    },
+    {
+      "id": "es.mapping",
+      "title": "Read an index mapping",
+      "summary": "Returns the fields of an index, alias, data stream or pattern as a flat list (path, type, analyzer), the time field, and any field whose type differs between the indices covered. Optionally the raw mapping too.",
+      "doc": "actions/es.mapping.md",
+      "class": "read",
+      "exposure": ["agent", "palette"],
+      "input": {
+        "type": "object",
+        "required": ["connection", "index"],
+        "properties": {
+          "connection": { "type": "string", "description": "Saved connection id or name" },
+          "index":      { "type": "string", "description": "Index, alias, data stream or pattern, e.g. 'orders' or 'logs-*'" },
+          "raw":        { "type": "boolean", "default": false, "description": "Also return the raw mapping JSON of the newest index covered" }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "index":      { "type": "string" },
+          "indexCount": { "type": "integer", "description": "Concrete indices covered" },
+          "indices":    { "type": "array", "items": { "type": "string" }, "description": "Their names, the first 50" },
+          "timeField":  { "type": "string", "description": "@timestamp, else timestamp, else the first top-level date field, counting only fields that are a sortable date in every index; null if none" },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field":     { "type": "string", "description": "Dotted path; multi-fields such as title.keyword included" },
+                "type":      { "type": "string", "description": "Field type; 'a | b' when indices disagree; '(runtime)' for runtime fields" },
+                "analyzer":  { "type": "string", "description": "Search analyzer; 'a | b' when indices disagree" },
+                "indexed":   { "type": "boolean", "description": "Present and false when at least one index cannot search the field" },
+                "docValues": { "type": "boolean", "description": "Present and false when at least one index cannot sort or aggregate on the field" }
+              }
+            }
+          },
+          "conflicts": { "type": "array", "items": { "type": "string" }, "description": "Fields the indices map differently: type, analyzer, indexed or docValues" },
+          "rawFrom":   { "type": "string", "description": "Index the raw mapping came from; only with raw" },
+          "raw":       { "type": "object", "description": "The mapping as the cluster has it; only with raw" }
+        }
+      }
+    },
+    {
+      "id": "es.count",
+      "title": "Count documents",
+      "summary": "Counts the documents of an index, alias, data stream or pattern, all of them or those matching a query in the Elasticsearch query DSL. Exact, unlike a search total.",
+      "doc": "actions/es.count.md",
+      "class": "read",
+      "exposure": ["agent", "palette"],
+      "input": {
+        "type": "object",
+        "required": ["connection", "index"],
+        "properties": {
+          "connection": { "type": "string", "description": "Saved connection id or name" },
+          "index":      { "type": "string", "description": "Index, alias, data stream or pattern" },
+          "query":      { "type": "object", "description": "Query DSL, the value of \"query\", e.g. {\"term\": {\"status\": \"failed\"}}; omitted counts everything" }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "index": { "type": "string" },
+          "count": { "type": "integer" }
+        }
+      }
+    },
+    {
+      "id": "es.search",
+      "title": "Search documents",
+      "summary": "Runs a read-only search on an index, alias, data stream or pattern: a query in the Elasticsearch query DSL, sort, chosen fields, paging and aggregations. Returns the hits' sources and the aggregation results.",
+      "doc": "actions/es.search.md",
+      "class": "read",
+      "exposure": ["agent", "palette"],
+      "input": {
+        "type": "object",
+        "required": ["connection", "index"],
+        "properties": {
+          "connection":  { "type": "string", "description": "Saved connection id or name" },
+          "index":       { "type": "string", "description": "Index, alias, data stream or pattern, e.g. 'logs-*'" },
+          "query":       { "type": "object", "description": "Query DSL, the value of \"query\"; omitted matches everything" },
+          "sort":        { "type": "array", "description": "Sort, as in the search API, e.g. [{\"@timestamp\": \"desc\"}]" },
+          "fields":      { "type": "array", "items": { "type": "string" }, "description": "Source fields to return, wildcards allowed; omitted means the whole source" },
+          "size":        { "type": "integer", "minimum": 0, "maximum": 1000, "default": 20, "description": "Hits to return; 0 for aggregations only" },
+          "from":        { "type": "integer", "minimum": 0, "maximum": 10000, "default": 0, "description": "Hits to skip first; for deeper pages use searchAfter" },
+          "searchAfter": { "type": "array", "description": "The last hit's sort values from the previous page; needs the same sort" },
+          "aggs":        { "type": "object", "description": "Aggregations, as in the search API" },
+          "exactTotal":  { "type": "boolean", "default": false, "description": "Count every match instead of stopping at 10,000" }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "index":             { "type": "string" },
+          "total":             { "type": "integer", "description": "Matching documents" },
+          "totalIsLowerBound": { "type": "boolean", "description": "Whether total is only 'at least' (10,000 by default)" },
+          "hits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index":     { "type": "string", "description": "Concrete index the hit lives in" },
+                "id":        { "type": "string" },
+                "score":     { "type": "number" },
+                "source":    { "type": "object" },
+                "sort":      { "type": "array", "description": "Sort values; pass the last hit's as searchAfter for the next page" },
+                "highlight": { "type": "object" },
+                "sourceLeftOut": { "type": "string", "description": "Instead of source and highlight when even this one hit is over the size budget" }
+              }
+            }
+          },
+          "truncated":    { "type": "boolean", "description": "Whether the size budget dropped hits; ask for fewer or narrower fields" },
+          "aggregations": { "type": "object", "description": "As the cluster returns them; {\"leftOut\": ...} when too large" },
+          "tookMillis":   { "type": "integer" },
+          "timedOut":     { "type": "boolean", "description": "Present and true when shards timed out and results are partial" }
+        }
+      }
+    }
+  ]
+}

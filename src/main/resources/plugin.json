@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "version": "${project.version}",
+  "platformSdkVersion": "${platform.sdk.min.version}",
+  "plugins": [
+    {
+      "class": "dev.nuclr.plugin.core.panel.es.EsFilePanelPlugin",
+      "type": "FilePanel",
+      "id": "dev.nuclr.plugin.core.panel.es",
+      "name": "Elasticsearch Explorer",
+      "version": "${project.version}",
+      "description": "Browse Elasticsearch and OpenSearch clusters read-only: indices and data streams as folders, with their mapping, settings, field list and latest documents as files.",
+      "author": "Nuclr Development Team",
+      "license": "Apache-2.0",
+      "website": "https://nuclr.dev",
+      "pageUrl": "https://github.com/nuclrdev/plugin-filepanel-es",
+      "docUrl": "https://github.com/nuclrdev/plugin-filepanel-es",
+      "developer": "Official",
+      "singleton": false,
+      "connections": true
+    }
+  ]
+}
