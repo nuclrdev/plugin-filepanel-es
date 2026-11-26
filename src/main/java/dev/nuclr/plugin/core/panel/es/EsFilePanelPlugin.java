@@ -65,6 +65,7 @@ import dev.nuclr.plugin.core.panel.es.index.MappingFields;
 import dev.nuclr.plugin.core.panel.es.panel.ConnectionEditorDialog;
 import dev.nuclr.plugin.core.panel.es.resource.EsResource;
 import dev.nuclr.plugin.core.panel.es.resource.ResourceKind;
+import dev.nuclr.plugin.core.panel.es.transfer.EsTransfer;
 import lombok.extern.slf4j.Slf4j;
 import tools.jackson.databind.JsonNode;
 
@@ -115,6 +116,7 @@ public final class EsFilePanelPlugin implements FilePanelNuclrPlugin {
 	private CredentialStore credentialStore;
 	private ConnectionRegistry connectionRegistry;
 	private EsActions actions;
+	private EsTransfer transfer;
 
 	private volatile boolean focused;
 	private volatile EsResource currentResource;
@@ -141,6 +143,7 @@ public final class EsFilePanelPlugin implements FilePanelNuclrPlugin {
 		this.connectionRegistry = transportFactory == null ? new ConnectionRegistry()
 				: new ConnectionRegistry(transportFactory);
 		this.actions = new EsActions(profileStore, this::actionClient, connectionRegistry::disconnect);
+		this.transfer = new EsTransfer(profileStore, credentialStore);
 		this.currentResource = EsResource.explorerRoot();
 		log.info("Elasticsearch Explorer panel plugin loaded");
 	}
@@ -563,6 +566,12 @@ public final class EsFilePanelPlugin implements FilePanelNuclrPlugin {
 	@Override
 	public void act(BaseNuclrPlugin other, String actionType, List<NuclrResource> selectedResources,
 			NuclrResource focusedResource, Map<String, Object> data, NuclrPluginCallback callback) {
+
+		// Configs > Export / Import in Commander: saved connections in and out.
+		if (EsTransfer.handles(actionType)) {
+			transfer.handle(actionType, data);
+			return;
+		}
 
 		// Actions declared in actions.json (agents, command palette). They need no pane,
 		// selection or open resource, so they run the same on the headless instance the

@@ -18,6 +18,7 @@
 package dev.nuclr.plugin.core.panel.es.connection;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -71,6 +72,41 @@ public final class ConnectionProfileStore {
 		} catch (Exception e) {
 			log.error("Failed to save Elasticsearch connection profiles.", e);
 		}
+	}
+
+	/**
+	 * Append {@code profiles} to the saved list in one write, keeping every profile already
+	 * there. Unlike {@link #saveAll} this throws when it cannot: when the saved list cannot be
+	 * read (writing would replace it with only the new profiles) or when the write fails. On
+	 * a throw nothing was changed. Used by an import, whose caller cleans up on failure.
+	 */
+	public synchronized void addAll(List<EsConnectionProfile> profiles) {
+		var all = loadStrictly();
+		all.addAll(profiles);
+		write(all);
+	}
+
+	/** Remove the profiles with these ids in one write; throws like {@link #addAll}. */
+	public synchronized void removeAll(Collection<String> ids) {
+		var all = loadStrictly();
+		all.removeIf(p -> p.getId() != null && ids.contains(p.getId()));
+		write(all);
+	}
+
+	private List<EsConnectionProfile> loadStrictly() {
+		String json = settings.get(PluginIds.PLUGIN_ID, KEY_PROFILES_JSON);
+		if (json == null || json.isBlank()) {
+			return new ArrayList<>();
+		}
+		try {
+			return new ArrayList<>(List.of(mapper.readValue(json, EsConnectionProfile[].class)));
+		} catch (Exception e) {
+			throw new IllegalStateException("The saved Elasticsearch connections cannot be read; not changing them", e);
+		}
+	}
+
+	private void write(List<EsConnectionProfile> profiles) {
+		settings.set(PluginIds.PLUGIN_ID, KEY_PROFILES_JSON, mapper.writeValueAsString(profiles));
 	}
 
 	public synchronized EsConnectionProfile findById(String id) {
