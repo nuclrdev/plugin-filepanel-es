@@ -1,0 +1,12 @@
+# Checks the actions used in .github/workflows once a month and opens one pull
+# request per repository with the new commit hashes. The workflows pin actions
+# to hashes, so without this they would never pick up fixes.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
