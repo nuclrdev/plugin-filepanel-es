@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "version": "${project.version}",
   "platformSdkVersion": "${platform.sdk.min.version}",
+  "icon": "icon.svg",
   "plugins": [
     {
       "class": "dev.nuclr.plugin.core.panel.es.EsFilePanelPlugin",

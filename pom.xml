@@ -152,7 +152,7 @@
 						<goals><goal>copy-resources</goal></goals>
 						<configuration>
 							<outputDirectory>${project.build.directory}/plugin</outputDirectory>
-							<resources><resource><directory>${project.build.outputDirectory}</directory><includes><include>plugin.json</include></includes></resource></resources>
+							<resources><resource><directory>${project.build.outputDirectory}</directory><includes><include>plugin.json</include><include>icon.svg</include></includes></resource></resources>
 						</configuration>
 					</execution>
 					<execution>
